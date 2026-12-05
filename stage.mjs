@@ -73,6 +73,7 @@ export const mountZichao = (container, ctx, folium) => {
         <div class="zc-blob zc-blob-a"></div>
         <div class="zc-blob zc-blob-b"></div>
         <div class="zc-particles"></div>
+        <canvas class="zc-comets"></canvas>
         <div class="zc-ghost zc-ghost-a"></div>
         <div class="zc-ghost zc-ghost-b"></div>
         <div class="zc-stage"></div>
@@ -101,6 +102,7 @@ export const mountZichao = (container, ctx, folium) => {
     .zc-grain { position:absolute; inset:0; pointer-events:none; opacity:.06; mix-blend-mode:soft-light;
         background-image: repeating-radial-gradient(circle at 30% 20%, #fff 0 1px, transparent 1px 3px); }
     .zc-stage { position:absolute; inset:0; }
+.zc-comets { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; mix-blend-mode:screen; opacity:.7; }
 .zc-ghost { position:absolute; left:-6%; right:-6%; font-weight:900; font-size:13vw; line-height:1; white-space:nowrap; overflow:hidden; color:#fff; opacity:.05; filter:blur(9px); pointer-events:none; }
 .zc-ghost-a { top:8%; text-align:left; }
 .zc-ghost-b { bottom:6%; text-align:right; }
@@ -111,11 +113,17 @@ export const mountZichao = (container, ctx, folium) => {
     .zc-bar { position:absolute; left:0; right:0; height:0; background:#000; transition:height .55s ease; pointer-events:none; }
     .zc-bar-top { top:0; } .zc-bar-bottom { bottom:0; }
     @keyframes zc-drift { from { background-position:0 0,60px 90px; } to { background-position:160px 160px, -170px -140px; } }
+    .zc-heat .zc-blob { animation: zc-heat 9s ease-in-out infinite alternate; }
+    @keyframes zc-heat { from { transform: translate3d(-1%, 0, 0) scale(1.02); } to { transform: translate3d(1.5%, 1%, 0) scale(calc(1.04 + var(--zc-heat-amount, 0) * 0.08)); } }
     `;
     root.appendChild(style);
 
     const bg = root.querySelector('.zc-bg');
     const stage = root.querySelector('.zc-stage');
+    const cometCanvas = root.querySelector('.zc-comets');
+    const bgLayer = root.querySelector('.zc-bg');
+    const blobs = [...root.querySelectorAll('.zc-blob')];
+    const cometCtx = cometCanvas.getContext('2d');
     const ghostA = root.querySelector('.zc-ghost-a');
     const ghostB = root.querySelector('.zc-ghost-b');
     const caption = root.querySelector('.zc-caption');
@@ -130,6 +138,8 @@ export const mountZichao = (container, ctx, folium) => {
     let width = 0;
     let height = 0;
     let lastTime = 0;
+    let lastPaint = 0;
+    let paintInterval = 0;
     let disposed = false;
 
     const applyTheme = () => {
@@ -148,12 +158,60 @@ export const mountZichao = (container, ctx, folium) => {
         const bars = settings.cinema === true ? Math.max(0, Math.min(18, Number(settings.cinemaBars) || 10)) : 0;
         barTop.style.height = bars + 'vh';
         barBottom.style.height = bars + 'vh';
+        const cinemaStyle = String(settings.cinemaStyle || 'classic');
+        const fps = settings.cinema !== true ? 0
+            : (cinemaStyle === 'detached' ? 6 : (cinemaStyle === 'linger' ? 15 : (cinemaStyle === 'classic' ? 24 : 0)));
+        paintInterval = fps > 0 ? 1000 / fps : 0;
+        const blur = settings.cinema !== true ? 0
+            : (cinemaStyle === 'detached' ? 2.4 : (cinemaStyle === 'linger' ? 1.2 : (cinemaStyle === 'classic' ? 0.5 : 0)));
+        stage.style.filter = blur > 0 ? `blur(${blur}px)` : '';
+        caption.style.display = settings.translation === false ? 'none' : '';
+        const heat = clamp(Number(settings.heat) || 0, 0, 1);
+        root.classList.toggle('zc-heat', heat > 0);
+        root.style.setProperty('--zc-heat-amount', String(heat));
+    };
+
+    const resizeComets = () => {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        cometCanvas.width = Math.max(1, Math.round(width * dpr));
+        cometCanvas.height = Math.max(1, Math.round(height * dpr));
+        cometCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const drawOrnaments = (t, count) => {
+        cometCtx.clearRect(0, 0, width, height);
+        if (count <= 0) return;
+        const total = Math.round(5 + count * 7);
+        for (let i = 0; i < total; i += 1) {
+            const speed = 14 + (i % 5) * 9;
+            const x = ((i * 197 + t * speed) % (width + 260)) - 130;
+            const y = ((i * 131 + Math.sin(t * 0.2 + i) * 30) % (height + 160)) - 80;
+            const size = 1 + (i % 4) * 0.7;
+            const alpha = 0.14 + (i % 3) * 0.08;
+            if (i % 4 === 0) {
+                cometCtx.globalAlpha = alpha * 1.8;
+                cometCtx.strokeStyle = i % 8 === 0 ? 'var(--zc-accent)' : 'rgba(255,255,255,.8)';
+                cometCtx.lineWidth = 1;
+                cometCtx.beginPath();
+                cometCtx.moveTo(x, y);
+                cometCtx.lineTo(x - size * 30, y + size * 8);
+                cometCtx.stroke();
+            } else {
+                cometCtx.globalAlpha = alpha;
+                cometCtx.fillStyle = 'rgba(255,255,255,.9)';
+                cometCtx.beginPath();
+                cometCtx.arc(x, y, size, 0, Math.PI * 2);
+                cometCtx.fill();
+            }
+        }
+        cometCtx.globalAlpha = 1;
     };
 
     const rebuild = () => {
         const rect = root.getBoundingClientRect();
         width = Math.max(2, rect.width);
         height = Math.max(2, rect.height);
+        resizeComets();
         if (lineIndex < 0) return;
         const line = (ctx.lines || [])[lineIndex];
         if (!line) return;
@@ -232,6 +290,10 @@ export const mountZichao = (container, ctx, folium) => {
         }
         if (!items.length) return;
         const settings = ctx.getSettings();
+        const now = performance.now();
+        if (paintInterval > 0 && now - lastPaint < paintInterval) return;
+        lastPaint = now;
+        drawOrnaments(t, Number(settings.ornaments) || 0);
         const glow = clamp(Number(settings.glow) || 0, 0, 2);
         const camera = settings.camera !== false;
         const driftX = camera ? Math.sin(t * 0.19) * 6 : 0;

@@ -49,6 +49,40 @@ const settings = [
         defaultValue: false,
     },
     {
+        key: 'cinemaStyle',
+        type: 'select',
+        label: { 'zh-CN': '电影风格', en: 'Cinema style' },
+        description: {
+            'zh-CN': '抽离 6fps / 滞留 15fps / 经典 24fps / 纯净不抽帧；配合运动模糊。',
+            en: 'Detached 6fps / Linger 15fps / Classic 24fps / Pure no step, with motion blur.',
+        },
+        options: [
+            { value: 'none', label: { 'zh-CN': '关闭', en: 'Off' } },
+            { value: 'detached', label: { 'zh-CN': '抽离 6fps', en: 'Detached 6fps' } },
+            { value: 'linger', label: { 'zh-CN': '滞留 15fps', en: 'Linger 15fps' } },
+            { value: 'classic', label: { 'zh-CN': '经典 24fps', en: 'Classic 24fps' } },
+            { value: 'pure', label: { 'zh-CN': '纯净', en: 'Pure' } },
+        ],
+        defaultValue: 'classic',
+    },
+    {
+        key: 'translation',
+        type: 'boolean',
+        label: { 'zh-CN': '翻译轨', en: 'Translation track' },
+        description: { 'zh-CN': '有翻译时显示在画面下方。', en: 'Show the translation under the composition when available.' },
+        defaultValue: true,
+    },
+    {
+        key: 'ornaments',
+        type: 'number',
+        label: { 'zh-CN': '彗星/光点', en: 'Comets & glints' },
+        description: { 'zh-CN': '背景里漂浮的彗星和光点数量。', en: 'Number of comets and glints drifting in the background.' },
+        min: 0,
+        max: 2,
+        step: 0.1,
+        defaultValue: 1,
+    },
+    {
         key: 'cinemaBars',
         type: 'number',
         label: { 'zh-CN': '黑边高度', en: 'Bar height' },
@@ -57,6 +91,16 @@ const settings = [
         max: 18,
         step: 1,
         defaultValue: 10,
+    },
+    {
+        key: 'heat',
+        type: 'number',
+        label: { 'zh-CN': '热浪', en: 'Heat haze' },
+        description: { 'zh-CN': '背景热空气扭曲强度。', en: 'Strength of the heat-haze distortion over the background.' },
+        min: 0,
+        max: 1,
+        step: 0.05,
+        defaultValue: 0,
     },
 ];
 
