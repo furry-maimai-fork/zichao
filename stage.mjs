@@ -87,6 +87,9 @@ export const mountZichao = (container, ctx, folium) => {
     const style = document.createElement('style');
     style.textContent = `
     .zc-root { position:absolute; inset:0; overflow:hidden; background:#05070d; font-family: inherit; }
+.zc-root.zc-no-bg { background: transparent; }
+.zc-no-bg .zc-bg, .zc-no-bg .zc-blob, .zc-no-bg .zc-particles, .zc-no-bg .zc-comets,
+.zc-no-bg .zc-ghost, .zc-no-bg .zc-grain { display: none !important; }
     .zc-bg { position:absolute; inset:0; background:
         radial-gradient(ellipse 80% 60% at 20% 20%, color-mix(in srgb, var(--zc-accent) 20%, transparent), transparent 65%),
         radial-gradient(ellipse 75% 65% at 82% 78%, color-mix(in srgb, var(--zc-secondary) 18%, transparent), transparent 65%),
@@ -155,6 +158,7 @@ export const mountZichao = (container, ctx, folium) => {
         const settings = ctx.getSettings();
         const scale = Number(settings.fontScale);
         root.style.setProperty('--zc-font-scale', String(Number.isFinite(scale) ? scale : 1));
+        root.classList.toggle('zc-no-bg', settings.background !== true);
         const bars = settings.cinema === true ? Math.max(0, Math.min(18, Number(settings.cinemaBars) || 10)) : 0;
         barTop.style.height = bars + 'vh';
         barBottom.style.height = bars + 'vh';

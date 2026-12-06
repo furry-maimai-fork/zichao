@@ -102,6 +102,16 @@ const settings = [
         step: 0.05,
         defaultValue: 0,
     },
+    {
+        key: 'background',
+        type: 'boolean',
+        label: { 'zh-CN': '自带背景', en: 'Own background' },
+        description: {
+            'zh-CN': '关闭时透明，只显示字潮文字，让 Folia 背景透出来；打开才画渐变、色斑、粒子和残影。',
+            en: 'When off, the visualizer is transparent and only the word tide is drawn, letting the Folia background show through.',
+        },
+        defaultValue: false,
+    },
 ];
 
 /** @param {import('../../mods/folium').FoliumClientApi} folium */
