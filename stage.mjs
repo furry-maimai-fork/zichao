@@ -239,14 +239,39 @@ export const mountZichao = (container, ctx, folium) => {
         caption.textContent = trans;
         caption.style.opacity = trans ? '1' : '0';
         stage.innerHTML = '';
+        const wordColors = Array.isArray(ctx.getTheme().wordColors) ? ctx.getTheme().wordColors : [];
+        const colorRangesOf = (text) => {
+            if (!wordColors.length) return [];
+            try {
+                return folium.lyrics.buildWordColorRanges(text, wordColors) || [];
+            } catch {
+                return [];
+            }
+        };
         items = (layout.items || []).map((item, index) => {
             const el = document.createElement('span');
             el.className = 'zc-word' + (item.v ? ' zc-v' : '');
-            el.textContent = item.v ? String(item.t).split('').join('\n') : item.t;
-            const glyphs = Math.max(1, Array.from(String(item.t)).filter((ch) => !/\s/.test(ch)).length);
+            const rawText = String(item.t);
+            const ranges = colorRangesOf(rawText);
+            const baseColor = item.role === 2 ? 'var(--zc-accent)' : '#fff';
+            if (ranges.length && !item.v) {
+                for (let offset = 0; offset < rawText.length; offset += 1) {
+                    const piece = document.createElement('span');
+                    piece.textContent = rawText[offset];
+                    const range = ranges.find((entry) => entry.startOffset <= offset && entry.endOffset > offset);
+                    if (range?.color) piece.style.color = range.color;
+                    el.appendChild(piece);
+                }
+            } else {
+                el.textContent = item.v ? rawText.split('').join('\n') : rawText;
+                if (ranges.length && ranges[0].color) el.style.color = ranges[0].color;
+            }
+            const glyphs = Math.max(1, Array.from(rawText).filter((ch) => !/\s/.test(ch)).length);
             const fontSize = item.v ? item.h / (glyphs * 1.08) : item.h / 1.02;
             el.style.fontSize = Math.max(10, fontSize) + 'px';
-            el.style.color = item.role === 2 ? 'var(--zc-accent)' : '#fff';
+            el.style.color = ranges.length && (item.v || ranges[0].color)
+                ? el.style.color || baseColor
+                : baseColor;
             el.style.textShadow = item.role === 2
                 ? '0 0 30px color-mix(in srgb, var(--zc-accent) 65%, transparent)'
                 : '0 0 18px rgba(255,255,255,.2)';

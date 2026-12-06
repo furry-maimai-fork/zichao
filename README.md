@@ -5,7 +5,7 @@ Folia / Folium 的「字潮」歌词样式：从 Muci 的 `BundledSkins/zichao/s
 ![字潮](preview.jpg)
 
 - 模组 id：`zichao`
-- 版本：1.1.1
+- 版本：1.1.2
 - 作者：furry-maimai-fork（https://github.com/furry-maimai-fork）
 - 权限：无。纯 client 渲染端，不联网、不读写宿主数据。
 - 入口：`client.mjs` + `stage.mjs` + `layout.mjs`
