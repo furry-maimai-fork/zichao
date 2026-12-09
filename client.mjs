@@ -7,19 +7,7 @@ const label = (zh, en) => ({ 'zh-CN': zh, en });
 const desc = (zh, en) => ({ 'zh-CN': zh, en });
 
 const settings = [
-    {
-        key: 'font',
-        type: 'select',
-        label: label('字体', 'Font'),
-        description: desc('字潮自带的悠游颐宋（Muci 随皮肤附带的字体）或系统字体。', 'The bundled YouYou YiSong face Muci ships with the skin, or a system font.'),
-        options: [
-            { value: 'yisong', label: label('意宋（自带）', 'YiSong (bundled)') },
-            { value: 'songti', label: label('宋体', 'Songti') },
-            { value: 'pingfang', label: label('苹方', 'PingFang') },
-            { value: 'app', label: label('跟随主题', 'Follow theme') },
-        ],
-        defaultValue: 'yisong',
-    },
+
     {
         key: 'layout',
         type: 'select',

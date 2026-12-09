@@ -7,7 +7,6 @@
 import { SKIN } from './skin.mjs';
 import { directorHost, nextLine, nextInterlude, placeSlots } from './director.mjs';
 import { ExpressionRuntime, LetBag, cssColor, parseColor, mixColor, makeColor } from './expr.mjs';
-import { loadSkinFont } from './assets.mjs';
 import { LyricsPost } from './post.mjs';
 import { drawSlot, drawBacking, weightCss } from './slots.mjs';
 import { drawDecor, drawComets, drawAccents } from './stageArt.mjs';
@@ -43,12 +42,6 @@ const getLut = (file, size) => {
     return data;
 };
 
-const FONT_PRESETS = {
-    yisong: { latin: 'ZichaoYisong', cjk: 'ZichaoYisong', weight: 'heavy' },
-    songti: { latin: 'Songti SC', cjk: 'Songti SC', weight: 'light' },
-    pingfang: { latin: 'PingFang SC', cjk: 'PingFang SC', weight: 'bold' },
-};
-
 /** 从 Folia 的 theme 造出 Muci skin 读的主题：强调色、和声色、背景主色与色板。 */
 const buildTheme = (theme, settings, fontStack) => {
     const accent = parseColor(theme.accentColor) || makeColor(0.72, 0.12, 0.08);
@@ -70,24 +63,19 @@ const buildTheme = (theme, settings, fontStack) => {
 const DEBUG = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('debug') || '' : '';
 
 export const mountZichao = async (container, ctx, folium) => {
-    await loadSkinFont();
 
     const settings = () => ({ ...DEFAULT_PARAMS, ...(ctx.getSettings() || {}) });
 
+    // 字体跟随宿主：用 Folia 当前主题的字体栈（用户自己选的那套）。
     const fontPreset = () => {
-        const params = settings();
-        const choice = params.font === 'app' ? 'app' : (params.font === 'songti' ? 'songti' : (params.font === 'pingfang' ? 'pingfang' : 'yisong'));
-        if (choice === 'app') {
-            return {
-                stack: folium.theme.resolveFontStack(ctx.getTheme()),
-                weight: 'heavy',
-            };
-        }
-        const preset = FONT_PRESETS[choice];
-        const fallback = choice === 'yisong'
-            ? `'ZichaoYisong', 'Songti SC', 'STSongti-SC-Regular', 'STSong', 'Noto Serif CJK SC', serif`
-            : `'${preset.cjk}', 'Songti SC', 'STSong', serif`;
-        return { stack: fallback, weight: preset.weight };
+        const theme = ctx.getTheme();
+        const weight = typeof folium.theme.resolveFontWeight === 'function'
+            ? folium.theme.resolveFontWeight(theme, 700)
+            : 700;
+        return {
+            stack: folium.theme.resolveFontStack(theme),
+            weight,
+        };
     };
 
     // ---------------- DOM ----------------
@@ -581,7 +569,9 @@ export const mountZichao = async (container, ctx, folium) => {
         const perfStart = DEBUG.includes('perf') ? performance.now() : 0;
         const slots = state.slots || [];
         const bags = slots.map((slot, index) => makeBag(slot, `slot${index}`));
-        const globalBag = (bags[0] || makeBag({}, 'main')).bag;
+        // 全局镜头/后处理用当前行（state.line）的 let，不能用某个 slot：slot 可能装着上一句/下一句。
+        const globalEntry = makeBag(state.line || {}, 'main');
+        const globalBag = globalEntry.bag;
         const camX = globalBag.get('viewX') ?? 0;
         const camY = globalBag.get('viewY') ?? 0;
         const stageFade = globalBag.get('stageFade') ?? 1;
@@ -659,7 +649,7 @@ export const mountZichao = async (container, ctx, folium) => {
             if (!onlyLyrics && !DEBUG.includes('noAccents')) drawAccents(textCtx, {
                 runtime, bags, state, clock: lineClock, stageW, stageH, stageMin, camX, camY, theme, settings: params,
             });
-            const primaryBag = bags[0] || makeBag({}, 'main');
+            const primaryBag = globalEntry;
             if (!onlyLyrics && !DEBUG.includes('noCards')) drawTitleCard(textCtx, {
                 bag: primaryBag.bag, theme, settings: params, stageW, stageH, stageMin,
                 song: ctx.song, time: lineClock, track: primaryBag.scope.track, clock: primaryBag.scope.clock,
@@ -763,7 +753,7 @@ export const mountZichao = async (container, ctx, folium) => {
                 font: fontPreset().stack,
                 glow: glowCanvas.width + 'x' + glowCanvas.height,
                 text: textCanvas.width + 'x' + textCanvas.height,
-                fontLoaded: document.fonts.check(`100px ZichaoYisong`),
+                fontLoaded: true,
             };
         },
         bag(line, key) {

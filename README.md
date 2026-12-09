@@ -1,11 +1,11 @@
 # 字潮 Word Tide
 
-Folia / Folium 的「字潮」歌词样式，按 Muci 的「字潮」皮肤复刻：直接跑它的排版引擎与导演脚本，用皮肤自带的**悠游颐宋**字体，把每句歌词按 16 种构图排成一张文字海报，逐字按真实时间涌入，镜头在句与句之间推拉、倾斜、变焦，再叠上热浪、色散、LUT 调色、胶片颗粒与虚焦。
+Folia / Folium 的「字潮」歌词样式，按 Muci 的「字潮」皮肤复刻：直接跑它的排版引擎与导演脚本，把每句歌词按 16 种构图排成一张文字海报，逐字按真实时间涌入，镜头在句与句之间推拉、倾斜、变焦，再叠上热浪、色散、LUT 调色、胶片颗粒与虚焦。字体跟随 Folia 当前主题。
 
 ![字潮](preview.jpg)
 
 - 模组 id：`zichao`
-- 版本：1.4.1
+- 版本：1.5.0
 - 作者：furry-maimai-fork（https://github.com/furry-maimai-fork）
 - 权限：无。纯 client 渲染端，不联网、不读写宿主数据。
 - 入口：`client.mjs`；引擎：`layout.mjs` + `director.mjs` + `skin.mjs` + `expr.mjs`；
@@ -21,7 +21,7 @@ Folia / Folium 的「字潮」歌词样式，按 Muci 的「字潮」皮肤复�
 | 排版引擎 | Muci `BundledSkins/zichao/scripts/layout.js` | 原文（只加了 export），逐词位置、字号、朝向、入场方式全由它决定 |
 | 导演（分镜、镜头、重音、彗星、和声） | 同目录 `scripts/director.js` | 原文（补了宿主的文字测量），每句调用一次，得到与 Muci 相同的行记录 |
 | 字号/镜头/颜色/辉光等公式 | 同目录 `manifest.json` 的 `let` 表达式（约 200 条） | 原样保留，用 `expr.mjs` 的求值器按帧惰性计算（含 Muci 的 OKLCH 颜色、`follow`/`springTo` 弹簧、`random` 哈希） |
-| 字体 | 同目录 `fonts/youyou-yisong.ttf` | 转 woff2 内嵌进 `fontdata.mjs`（Folia 的模组协议只发 `.js`/`.mjs`） |
+| 字体 | Folia 主题 | 不打包字体，直接用当前主题的字体栈与字重（`folium.theme.resolveFontStack` / `resolveFontWeight`） |
 | LUT | 同目录 `luts/*.cube` | 构建时转成 32³ / 16³ 的 3D LUT 字节，运行时上传成 3D 纹理 |
 | 场景装饰 | `components/decor.json`、`comet.json`、`burst.json` 的路径与公式 | 逐条重写进 `stageArt.mjs` |
 
@@ -41,7 +41,7 @@ Muci 的 `scene@2` 运行时是 Swift + Metal 的原生实现（`Skins/SceneV2/`
 
 ## 设置
 
-- 字体：意宋（自带）/ 宋体 / 苹方 / 跟随主题。
+- 字体跟随主题（设置 → 外观 → 字体），模组不再自带字体。
 
 - 排版：丰富 / 简单。
 - 歌词提前（默认 0.2 s，与 Muci 相同）、节奏、质感、重音、弹性、漂移。
@@ -57,9 +57,9 @@ Muci 的 `scene@2` 运行时是 Swift + Metal 的原生实现（`Skins/SceneV2/`
 
 | 来源 | 作者 / 维护者 | 许可证 | 地址 |
 | --- | --- | --- | --- |
-| Muci：`BundledSkins/zichao` 的排版引擎、导演脚本、参数表、装饰、LUT 与悠游颐宋字体 | kmgcc / Muci contributors | AGPL-3.0 | https://github.com/kmgcc/Muci |
+| Muci：`BundledSkins/zichao` 的排版引擎、导演脚本、参数表、装饰与 LUT | kmgcc / Muci contributors | AGPL-3.0 | https://github.com/kmgcc/Muci |
 | 本模组：浏览器渲染层、表达式求值、后处理与 Folia 适配 | furry-maimai-fork | AGPL-3.0 | https://github.com/furry-maimai-fork/zichao |
 
 本模组整体以 **GNU Affero General Public License v3.0** 发布，许可证全文见 [LICENSE](LICENSE)。原版排版引擎、导演脚本与皮肤资源的版权归 Muci contributors 所有。
 
-字体 `youyou-yisong` 随 Muci 的皮肤分发，此处按同样的 AGPL-3.0 条件随模组分发；字体本身的版权归其作者所有。
+模组不带字体；歌词用 Folia 当前主题的字体栈渲染。

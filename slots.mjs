@@ -429,10 +429,11 @@ const hashRandom = (value) => {
 };
 
 export const weightCss = (settings, cjk) => {
-    const weight = settings?.__fontWeight ?? 'heavy';
-    // 悠游颐宋只有一个字重；Muci 的 heavy 不会合成粗体，这里也不合成。
-    const table = { heavy: 400, bold: 400, medium: 400, regular: 400, light: 300 };
-    return table[weight] ?? 400;
+    const weight = settings?.__fontWeight ?? 700;
+    // 宿主给了数字字重就直接用（主题的 resolveFontWeight）；否则按名字映射。
+    if (typeof weight === 'number' && Number.isFinite(weight)) return weight;
+    const table = { heavy: 800, bold: 700, medium: 500, regular: 400, light: 300 };
+    return table[weight] ?? 700;
 };
 
 export const fontFamily = (settings, cjk, theme) => settings?.__fontStack || theme.fontStack || 'serif';
