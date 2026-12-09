@@ -1,36 +1,53 @@
 # 字潮 Word Tide
 
-Folia / Folium 的「字潮」歌词样式：从 Muci 的 `BundledSkins/zichao/scripts/layout.js` 取排版引擎，在 Folia 里重写渲染层。每句按 16 种构图重新排成一张文字海报，逐词按真实时间涌入，配上光晕、漂移镜头、背景残影和电影黑边。
+Folia / Folium 的「字潮」歌词样式，按 Muci 的「字潮」皮肤复刻：直接跑它的排版引擎与导演脚本，用皮肤自带的**悠游颐宋**字体，把每句歌词按 16 种构图排成一张文字海报，逐字按真实时间涌入，镜头在句与句之间推拉、倾斜、变焦，再叠上热浪、色散、LUT 调色、胶片颗粒与虚焦。
 
 ![字潮](preview.jpg)
 
 - 模组 id：`zichao`
-- 版本：1.1.2
+- 版本：1.3.0
 - 作者：furry-maimai-fork（https://github.com/furry-maimai-fork）
 - 权限：无。纯 client 渲染端，不联网、不读写宿主数据。
-- 入口：`client.mjs` + `stage.mjs` + `layout.mjs`
+- 入口：`client.mjs`；引擎：`layout.mjs` + `director.mjs` + `skin.mjs` + `expr.mjs`；
+  渲染：`stage.mjs` + `slots.mjs` + `stageArt.mjs` + `backdrop.mjs` + `post.mjs` + `cards.mjs`。
 - 依赖：Folium 1，Folia `>= 0.8.0`。
+
+## 和 Muci 的关系
+
+这一版不是「照着截图重画」，而是把 Muci 那份皮肤本身搬过来跑：
+
+| 部分 | 来源 | 处理 |
+| --- | --- | --- |
+| 排版引擎 | Muci `BundledSkins/zichao/scripts/layout.js` | 原文（只加了 export），逐词位置、字号、朝向、入场方式全由它决定 |
+| 导演（分镜、镜头、重音、彗星、和声） | 同目录 `scripts/director.js` | 原文（补了宿主的文字测量），每句调用一次，得到与 Muci 相同的行记录 |
+| 字号/镜头/颜色/辉光等公式 | 同目录 `manifest.json` 的 `let` 表达式（约 200 条） | 原样保留，用 `expr.mjs` 的求值器按帧惰性计算（含 Muci 的 OKLCH 颜色、`follow`/`springTo` 弹簧、`random` 哈希） |
+| 字体 | 同目录 `fonts/youyou-yisong.ttf` | 转 woff2 内嵌进 `fontdata.mjs`（Folia 的模组协议只发 `.js`/`.mjs`） |
+| LUT | 同目录 `luts/*.cube` | 构建时转成 32³ / 16³ 的 3D LUT 字节，运行时上传成 3D 纹理 |
+| 场景装饰 | `components/decor.json`、`comet.json`、`burst.json` 的路径与公式 | 逐条重写进 `stageArt.mjs` |
+
+Muci 的 `scene@2` 运行时是 Swift + Metal 的原生实现（`Skins/SceneV2/`，约 50 万字节），浏览器里不能直接跑；这里用 canvas 2D 画字与装饰、WebGL2 做镜头后处理，参数和公式仍按皮肤原样取值。所以**排版、逐字时间、镜头、颜色、重音**与 Muci 一致，而背景雾与金属着色器的像素级效果是等价重写，不是同一份实现。
 
 ## 功能
 
 - **16 种构图**：横排行、hero 独占行、侧边竖排、立柱、环绕、列阵、瀑布、弧形、单字、波浪、块面、散点、螺旋、斜排、阶梯、平缓行，按句序确定性选版。
-- **逐词入场**：每个词按自己的 `start` 从指定方向涌入，hero 词更大、更亮。
-- **背景残影**：上一句和下一句以超大模糊字铺在画面上下，像潮水一样在背景里换。
-- **彗星与光点**：背景里持续漂过的彗星线和微小光点，可调数量。
-- **电影模式**：抽离 6fps / 滞留 15fps / 经典 24fps / 纯净，配合运动模糊和上下黑边。
-- **热浪**：背景色斑缓慢呼吸、扭动，像热空气。
-- **翻译行**：有翻译时显示在下方。
-- **光晕 / 漂移镜头 / 电影黑边**：可调强度或关闭。
-- 字体使用 Folia 当前主题字体。
+- **逐词入场**：每个词、每个字按自己的 `start` 从指定方向涌入（弹簧、缩放、旋转、拉丝模糊），hero 词更大更亮。
+- **镜头**：按导演的分镜在句子之间推拉、变焦、滚转、俯仰（透视斜切），并跟随当前唱到的词；间奏时呼吸。
+- **重音**：闪光、辉光、冲击波圆环、故障、光盘、逐字辉光六种效果，按句随机但可复现。
+- **画面**：彗星轨迹、换人彗星、环形/花瓣/星形线稿、背景残影、微尘、暗角。
+- **后处理**：热浪、FOV（径向畸变 + 色散 + 边缘虚化）、LUT 调色、胶片颗粒、虚焦（在 hero 上搜焦）。
+- **背景**：自带背景（Muci 的暗色流体雾）或**透明**（只画歌词，透出 Folia 自己的背景）。
+- **电影模式**：学院 / IMAX / 标准 / 宽银幕画幅，配上下黑边。
+- **开场/收场标题卡**、**间奏呼吸点/胶囊频谱**、**翻译轨**。
 
 ## 设置
 
-- 版式复杂度：0 只排简单横排，1 使用全部 16 种构图。
-- 字号、光晕、镜头漂移。
-- 翻译轨开关。
-- 彗星/光点数量。
-- 电影模式（关闭 / 抽离 6fps / 滞留 15fps / 经典 24fps / 纯净）、黑边高度。
-- 热浪强度。
+- 字体：意宋（自带）/ 宋体 / 苹方 / 跟随主题。
+- 背景：自带背景 / 透明。
+- 排版：丰富 / 简单。
+- 歌词提前（默认 0.2 s，与 Muci 相同）、节奏、质感、重音、弹性、漂移。
+- 镜头摆动、透视、虚焦机会、微尘、彗星与彗星大小。
+- 色彩（四个 LUT）与色彩强度、颗粒帧率、暗角、背景亮度。
+- 电影模式、画幅、电影风格。
 
 ## 安装
 
@@ -40,9 +57,9 @@ Folia / Folium 的「字潮」歌词样式：从 Muci 的 `BundledSkins/zichao/s
 
 | 来源 | 作者 / 维护者 | 许可证 | 地址 |
 | --- | --- | --- | --- |
-| Muci：`kmgccc_player/Resources/BundledSkins/zichao/scripts/layout.js` 排版引擎 | kmgcc / Muci contributors | AGPL-3.0 | https://github.com/kmgcc/Muci |
-| 本模组：Folia 渲染层与歌词适配 | furry-maimai-fork | AGPL-3.0 | https://github.com/furry-maimai-fork/zichao |
+| Muci：`BundledSkins/zichao` 的排版引擎、导演脚本、参数表、装饰、LUT 与悠游颐宋字体 | kmgcc / Muci contributors | AGPL-3.0 | https://github.com/kmgcc/Muci |
+| 本模组：浏览器渲染层、表达式求值、后处理与 Folia 适配 | furry-maimai-fork | AGPL-3.0 | https://github.com/furry-maimai-fork/zichao |
 
-本模组整体以 **GNU Affero General Public License v3.0** 发布，许可证全文见 [LICENSE](LICENSE)。原版排版引擎版权归 Muci contributors 所有。
+本模组整体以 **GNU Affero General Public License v3.0** 发布，许可证全文见 [LICENSE](LICENSE)。原版排版引擎、导演脚本与皮肤资源的版权归 Muci contributors 所有。
 
-Muci 的完整「字潮」皮肤依赖其自有 `scene@2` 场景运行时、LUT 调色、热浪滤镜和 29MB 内置字体，这些没有搬；本模组只复用独立的排版引擎，并重写了 Folia 的渲染层。
+字体 `youyou-yisong` 随 Muci 的皮肤分发，此处按同样的 AGPL-3.0 条件随模组分发；字体本身的版权归其作者所有。
