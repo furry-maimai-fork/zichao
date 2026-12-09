@@ -5,7 +5,7 @@ Folia / Folium 的「字潮」歌词样式，按 Muci 的「字潮」皮肤复�
 ![字潮](preview.jpg)
 
 - 模组 id：`zichao`
-- 版本：1.3.1
+- 版本：1.4.0
 - 作者：furry-maimai-fork（https://github.com/furry-maimai-fork）
 - 权限：无。纯 client 渲染端，不联网、不读写宿主数据。
 - 入口：`client.mjs`；引擎：`layout.mjs` + `director.mjs` + `skin.mjs` + `expr.mjs`；

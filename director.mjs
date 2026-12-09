@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 furry-maimai-fork
 // mods/zichao/director.mjs
 // 取自 Muci `kmgccc_player/Resources/BundledSkins/zichao/scripts/director.js`（AGPL-3.0），
