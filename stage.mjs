@@ -616,6 +616,11 @@ export const mountZichao = async (container, ctx, folium) => {
             if (!onlyLyrics && !DEBUG.includes('noDecor')) drawDecor(textCtx, {
                 runtime, bags, state, clock: lineClock, stageW, stageH, stageMin, stageMax, camX, camY,
                 theme, settings: params, time: lineClock,
+                makeIndexBag: (line, index) => {
+                    const entry = makeBag(line, `idx${index}`);
+                    entry.scope.index = index;
+                    return { get: (key) => entry.bag.get(key) };
+                },
             });
             for (let index = 0; index < slots.length && !onlyDecor; index += 1) {
                 if (DEBUG.includes('onlySlot0') && index > 0) break;

@@ -3,7 +3,7 @@
 // mods/zichao/stageArt.mjs
 // 字潮画面里的装饰：背景残影、环形/几何线稿、彗星轨迹、重音光环。
 
-import { ORNAMENTS } from './decorData.mjs';
+import { ORNAMENTS, FLOATER_PATHS } from './decorData.mjs';
 import { cssColor, mixColor, withLightness, saturate } from './expr.mjs';
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
@@ -55,9 +55,10 @@ const parsePath = (points) => {
     return out.map(({ x, y }) => ({ x, y: y ?? 0 }));
 };
 
-const drawPathShape = (ctx, points, { x, y, size, rotation, stroke, lineWidth, alpha }) => {
-    const parsed = parsePath(points);
-    if (parsed.length < 2) return;
+const drawPathShape = (ctx, points, { x, y, size, rotation, stroke, lineWidth, alpha, trim = 1 }) => {
+    const all = parsePath(points);
+    if (all.length < 2) return;
+    const parsed = trim < 0.999 ? all.slice(0, Math.max(2, Math.ceil(all.length * clamp01(trim)))) : all;
     ctx.save();
     ctx.translate(x, y);
     if (rotation) ctx.rotate((rotation * Math.PI) / 180);
@@ -73,14 +74,14 @@ const drawPathShape = (ctx, points, { x, y, size, rotation, stroke, lineWidth, a
         if (index === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
     });
-    ctx.closePath();
+    if (trim >= 0.999) ctx.closePath();
     ctx.stroke();
     ctx.restore();
 };
 
 /** decor：残影大字 + 几何线稿（Muci components/decor.json）。 */
 export const drawDecor = (ctx, options) => {
-    const { runtime, bags, state, clock, stageW, stageH, stageMin, stageMax, camX, camY, theme, settings, time } = options;
+    const { runtime, bags, state, clock, stageW, stageH, stageMin, stageMax, camX, camY, theme, settings, time, makeIndexBag } = options;
     for (const entry of bags) {
         if (!entry) continue;
         const { bag } = entry;
@@ -138,6 +139,39 @@ export const drawDecor = (ctx, options) => {
                 alpha: clamp01((bag.get('dFade') ?? 1) * smoothstep(0, 1, dAge) * 0.55),
             });
         });
+
+        // 漂浮的小线稿（Muci decor 的 floaters）：数量、深度、大小、旋转都由 let.f* 决定。
+        if (makeIndexBag && line.items?.length) {
+            const countExpression = '=count(props.line.items ?? []) > 0 ? range(random(props.line.index * 1.37 + 0.5) < 0.35 ? 0 : (random(props.line.index * 1.37 + 0.5) < 0.78 ? 1 : (random(props.line.index * 1.37 + 0.5) < 0.92 ? 2 : (random(props.line.index * 1.37 + 0.5) < 0.98 ? 3 : 4)))) : []';
+            const list = runtime.evalSource(countExpression, bag.scope, bag.scopeKey);
+            const count = Math.min(4, Array.isArray(list) ? list.length : 0);
+            for (let index = 0; index < count; index += 1) {
+                const itemBag = makeIndexBag(line, index);
+                const fX = itemBag.get('fX');
+                const fY = itemBag.get('fY');
+                const fSide = itemBag.get('fSide');
+                if (!Number.isFinite(fX) || !Number.isFinite(fY) || !(fSide > 4)) continue;
+                const fWidth = itemBag.get('fWidth') ?? 1;
+                const fSize = itemBag.get('fSize') ?? 0;
+                const trim = clamp(Math.min(itemBag.get('fGrow') ?? 0, 1 - (itemBag.get('fGone') ?? 0)), 0, 1);
+                if (trim <= 0.01) continue;
+                const tone = clamp(itemBag.get('fTone') ?? 0.5, 0, 1);
+                const chroma = clamp(itemBag.get('fChroma') ?? 1, 0, 3);
+                const kind = itemBag.get('fKind') ?? 0;
+                const path = FLOATER_PATHS[kind < 0.24 ? 0 : (kind < 0.42 ? 1 : (kind < 0.6 ? 2 : (kind < 0.8 ? 3 : 4)))];
+                if (!path) continue;
+                const lead = itemBag.get('fLead') ?? 0;
+                const rotation = hash01((line.index ?? 0) * 2.3 + index * 5.3) * 360
+                    + time * (hash01((line.index ?? 0) * 4.7 + index * 1.9) - 0.5) * 12 / (1 + 4 * fSize);
+                const opacity = smoothstep(0, 0.4, dAge + lead - 0.12 * index) * (itemBag.get('fShow') ?? 0);
+                drawPathShape(ctx, path, {
+                    x: fX, y: fY, size: fSide, rotation, trim,
+                    stroke: cssColor(withLightness(saturate(theme.accent, chroma), tone)),
+                    lineWidth: fWidth,
+                    alpha: clamp01(opacity),
+                });
+            }
+        }
 
         // 单个巨大线稿（偶尔出现），带笔画生长。
         if (bag.get('fGiantOn') && line.items?.length) {
