@@ -283,6 +283,96 @@ export const drawSlot = (options) => {
     }
 };
 
+/**
+ * 和声（Muci `components/backing.json`）：贴着自己那句字的背面，带滑动与视差。
+ * 画在正文之前，位置由 `let.bkSlideX/Y`、`let.bkParX/Y` 决定，逐字动画同样是弹簧入场。
+ */
+export const drawBacking = (options) => {
+    const {
+        ctx, bag, line, state, clock, theme, settings, stageW, stageH, camX, camY,
+    } = options;
+    if (!line || !(line.index >= 0)) return;
+    const nb = line.nb ?? 0;
+    const nm = line.nm ?? 0;
+    if (!nb) return;
+    const items = (line.items || []).slice(nm, nm + nb);
+    if (!items.length) return;
+    const unit = bag.get('slotUnit');
+    if (!(unit > 0)) return;
+    const slotShown = bag.get('slotShown');
+    if (!slotShown) return;
+    const slotFade = bag.get('slotFade');
+    const offsetX = (bag.get('bkSlideX') ?? 0) * unit + (bag.get('bkParX') ?? 0);
+    const offsetY = (bag.get('bkSlideY') ?? 0) * unit + (bag.get('bkParY') ?? 0);
+    const bkOut = bag.get('bkOut') ?? 0;
+    const slotDX = bag.get('slotDX') ?? 0;
+    const slotDY = bag.get('slotDY') ?? 0;
+    const gapT0 = state.gap?.t0 ?? -100000;
+    const restTime = clock - gapT0;
+    const entryMin = line.entry?.min ?? 0.45;
+    const entryTime = line.entry?.time ?? 0.9;
+    const backBlur = Number(settings.backBlur) || 0.05;
+
+    for (let index = 0; index < items.length; index += 1) {
+        const item = items[index];
+        if (!item || !item.t) continue;
+        if (clock < (item.start ?? 0) - 0.5) continue;
+        const fontSize = 100 * unit * item.s;
+        if (!(fontSize > 1)) continue;
+        const color = cssColor(wordColor(item, theme));
+        const chars = Array.from(String(item.t));
+        const count = chars.length;
+        if (!count) continue;
+        const centerX = stageW / 2 + unit * ((line.cam?.x ?? 0) + item.x) - camX + slotDX + offsetX;
+        const centerY = stageH / 2 + unit * ((line.cam?.y ?? 0) + item.y) - camY + slotDY + offsetY;
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.rotate(((item.r ?? 0) * Math.PI) / 180);
+        ctx.font = `${weightCss(settings)} ${fontSize.toFixed(2)}px ${fontFamily(settings, 1, theme)}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const advances = chars.map((ch) => {
+            const measured = ctx.measureText(ch).width;
+            return measured > 0 ? measured : fontSize;
+        });
+        const totalWidth = advances.reduce((sum, value) => sum + value, 0);
+        let cursor = -totalWidth / 2;
+        for (let gi = 0; gi < count; gi += 1) {
+            const glyph = glyphState(item, gi, count, line, clock, settings);
+            const rest = bag.get('slotResting') ? smoothstep(0, line.fade ?? 0.4, restTime - gi * 0.03 * (line.fade ?? 0.4)) : 0;
+            const travel = (item.k === 1 ? 0.16 : 0.28) * (item.m === 4 ? 1.8 : (item.m === 1 ? 0.25 : (item.m === 3 ? 1.1 : 1))) * fontSize;
+            const opacity = smoothstep(0, 0.4 * glyph.entry, glyph.since + 0.25) * slotFade * (1 - rest) * (1 - bkOut);
+            if (opacity <= 0.002) { cursor += advances[gi]; continue; }
+            const scale = (1 + (1 - glyph.gin) * (item.m === 1 ? (item.k === 1 ? 0.2 : 0.35) : (item.m === 2 ? -0.15 : (item.k === 1 ? 0 : -0.1)))) * (1 - 0.18 * bkOut);
+            const rotation = (item.m === 2 || item.m === 4)
+                ? (1 - glyph.gin) * ((item.ex ?? 0) >= 0 ? 1 : -1) * (item.m === 2 ? (item.k === 1 ? 14 : 28) : 6)
+                : 0;
+            const x = (1 - glyph.gin) * travel * (item.m === 3
+                ? ((item.r ?? 0) > 45 ? (item.ex ?? 0) : -(item.ey ?? 0)) * (gi % 2 === 0 ? 1 : -1)
+                : ((item.r ?? 0) > 45 ? (item.ey ?? 0) : (item.ex ?? 0)));
+            const y = (1 - glyph.gin) * travel * (item.m === 3
+                ? ((item.r ?? 0) > 45 ? (item.ey ?? 0) : (item.ex ?? 0)) * (gi % 2 === 0 ? 1 : -1)
+                : ((item.r ?? 0) > 45 ? -(item.ex ?? 0) : (item.ey ?? 0)))
+                + Math.sin(clock * 1.1 - gi * 0.5 - (item.q ?? index) * 0.7) * fontSize * 0.01
+                - 0.14 * rest * fontSize;
+            const blurRaw = Math.min(18,
+                (1 - easeOut((glyph.since + 0.25) / (0.7 * glyph.entry))) * (item.m === 1 ? 0.16 : 0.1) * fontSize
+                + (0.12 * rest + 0.16 * bkOut + backBlur) * fontSize);
+            ctx.save();
+            ctx.translate(cursor + advances[gi] / 2 + x, y);
+            if (rotation) ctx.rotate((rotation * Math.PI) / 180);
+            if (scale !== 1) ctx.scale(scale, scale);
+            ctx.globalAlpha = clamp01(opacity);
+            ctx.fillStyle = color;
+            if (blurRaw > 0.4) ctx.filter = `blur(${blurRaw.toFixed(2)}px)`;
+            ctx.fillText(chars[gi], 0, 0);
+            ctx.restore();
+            cursor += advances[gi];
+        }
+        ctx.restore();
+    }
+};
+
 const drawCaption = (ctx, options) => {
     const { line, unit, stageW, stageH, camX, camY, slotDX, slotDY, clock, theme, slotFade, slotResting, gapT0, settings } = options;
     const cap = line.cap;

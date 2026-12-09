@@ -9,7 +9,7 @@ import { directorHost, nextLine, nextInterlude, placeSlots } from './director.mj
 import { ExpressionRuntime, LetBag, cssColor, parseColor, mixColor, makeColor } from './expr.mjs';
 import { loadSkinFont } from './assets.mjs';
 import { LyricsPost } from './post.mjs';
-import { drawSlot, weightCss } from './slots.mjs';
+import { drawSlot, drawBacking, weightCss } from './slots.mjs';
 import { createBackdrop } from './backdrop.mjs';
 import { drawDecor, drawComets, drawAccents } from './stageArt.mjs';
 import { drawTitleCard, drawPause } from './cards.mjs';
@@ -245,6 +245,7 @@ export const mountZichao = async (container, ctx, folium) => {
     let lastThemeKey = '';
     let lastLutKey = '';
     let lastUniforms = null;
+    let nextPaintAt = 0;
 
     // 粒子（背景微尘）状态
     let dust = [];
@@ -600,6 +601,12 @@ export const mountZichao = async (container, ctx, folium) => {
         const hidden = display.showText === false || state.stageHidden === 1;
         root.classList.toggle('zc-hidden', hidden);
 
+        // 电影模式：按 Muci 的步进帧率抽帧（画布保留上一帧，不重画）。
+        const cinemaStyle = params.cinema === true ? String(params.cinemaStyle || 'none') : 'none';
+        const stepFps = cinemaStyle === 'detached' ? 6 : (cinemaStyle === 'linger' ? 15 : (cinemaStyle === 'classic' ? 24 : 0));
+        if (stepFps > 0 && now < nextPaintAt) { applyBars(); return; }
+        if (stepFps > 0) nextPaintAt = now + 1000 / stepFps;
+
         const drawn = { glowRadii: [] };
         if (!hidden) {
             textCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -614,6 +621,19 @@ export const mountZichao = async (container, ctx, folium) => {
                 if (DEBUG.includes('onlySlot0') && index > 0) break;
                 const slot = slots[index];
                 if (!slot || !(slot.index >= 0)) continue;
+                drawBacking({
+                    ctx: textCtx,
+                    bag: bags[index].bag,
+                    line: slot,
+                    state,
+                    clock: lineClock,
+                    theme: bags[index].theme,
+                    settings: params,
+                    stageW,
+                    stageH,
+                    camX,
+                    camY,
+                });
                 drawSlot({
                     ctx: textCtx,
                     runtime,
