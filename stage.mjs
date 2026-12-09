@@ -10,7 +10,6 @@ import { ExpressionRuntime, LetBag, cssColor, parseColor, mixColor, makeColor } 
 import { loadSkinFont } from './assets.mjs';
 import { LyricsPost } from './post.mjs';
 import { drawSlot, drawBacking, weightCss } from './slots.mjs';
-import { createBackdrop } from './backdrop.mjs';
 import { drawDecor, drawComets, drawAccents } from './stageArt.mjs';
 import { drawTitleCard, drawPause } from './cards.mjs';
 import { LUTS } from './lutdata.mjs';
@@ -136,7 +135,6 @@ export const mountZichao = async (container, ctx, folium) => {
     const glowCtx = glowCanvas.getContext('2d');
     const dustCtx = dustCanvas.getContext('2d');
     const post = new LyricsPost(postCanvas);
-    const backdrop = createBackdrop(bgCanvas);
 
     // ---------------- 测量 ----------------
     const measureCanvas = document.createElement('canvas');
@@ -410,8 +408,6 @@ export const mountZichao = async (container, ctx, folium) => {
         dustCanvas.width = Math.round(width * dpr);
         dustCanvas.height = Math.round(height * dpr);
         post.setSize(width * dpr, height * dpr);
-        // 背景雾走半分辨率（Muci 的 backdrop resolution 也是 0.5），省一半以上的像素。
-        backdrop.setSize(width * dpr * 0.5, height * dpr * 0.5);
         computeStage();
         for (const bar of Object.values(bars)) bar.style.transition = 'none';
         applyBars();
@@ -676,33 +672,12 @@ export const mountZichao = async (container, ctx, folium) => {
 
         const perfDraw = DEBUG.includes('perf') ? performance.now() - perfStart - perfBags : 0;
         if (DEBUG.includes('dumpFrame')) globalThis.__zcFrameDump = textCanvas.toDataURL('image/png');
-        drawDust(time, dt, theme);
 
-        // 镜头已画进画布（不走 CSS 3D：Chromium 对 WebGL 画布做 3D 变换会叠出重影）。
+        // 背景：一律用宿主的（Folia 自己的封面背景），模组只画歌词层。
+        bgCanvas.style.display = 'none';
+        dustCanvas.style.display = 'none';
 
-        // 背景：自带背景或透明（透出宿主）
-        const ownBackground = params.background !== 'transparent' && params.background !== false;
-        bgCanvas.style.display = ownBackground ? '' : 'none';
-        dustCanvas.style.display = ownBackground ? '' : 'none';
-        const perfBeforeBackdrop = DEBUG.includes('perf') ? performance.now() : 0;
-        if (ownBackground && !DEBUG.includes('noBackdrop')) {
-            backdrop.render({
-                runtime,
-                bag: globalBag,
-                theme,
-                params,
-                width,
-                height,
-                stageW,
-                stageH,
-                stageMin,
-                time: lineClock,
-                dt,
-                lut: params.lut ? getLut(params.lut) : null,
-            });
-        }
-
-        if (DEBUG.includes('perf')) globalThis.__zcBackdropMs = performance.now() - perfBeforeBackdrop;
+        if (DEBUG.includes('perf')) globalThis.__zcBackdropMs = 0;
         // 后处理
         const heat = clamp(globalBag.get('heat') ?? 0, 0, 2);
         const textureK = clamp(Number(params.texture) || 0, 0, 1);

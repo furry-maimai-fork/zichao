@@ -21,17 +21,6 @@ const settings = [
         defaultValue: 'yisong',
     },
     {
-        key: 'background',
-        type: 'select',
-        label: label('背景', 'Background'),
-        description: desc('自带背景是 Muci 的暗色流体雾；透明时只画歌词，让 Folia 背景透出来。', 'Own draws Muci’s dark fluid fog; transparent draws only the lyrics over Folia’s background.'),
-        options: [
-            { value: 'own', label: label('自带背景', 'Own background') },
-            { value: 'transparent', label: label('透明', 'Transparent') },
-        ],
-        defaultValue: 'own',
-    },
-    {
         key: 'layout',
         type: 'select',
         label: label('排版', 'Composition'),
@@ -187,25 +176,8 @@ const settings = [
         step: 0.05,
         defaultValue: 1,
     },
-    {
-        key: 'particles',
-        type: 'number',
-        label: label('微尘', 'Dust'),
-        description: desc('背景里漂浮的细小尘埃。', 'Fine dust drifting in the background.'),
-        min: 0,
-        max: 3,
-        step: 0.1,
-        defaultValue: 0.5,
-    },
-    {
-        key: 'vignette',
-        type: 'number',
-        label: label('暗角', 'Vignette'),
-        min: 0,
-        max: 1,
-        step: 0.05,
-        defaultValue: 1,
-    },
+
+
     {
         key: 'grainRate',
         type: 'number',
@@ -226,15 +198,7 @@ const settings = [
         step: 0.01,
         defaultValue: 0.05,
     },
-    {
-        key: 'bgBrightness',
-        type: 'number',
-        label: label('背景亮度', 'Background brightness'),
-        min: 0.2,
-        max: 3,
-        step: 0.05,
-        defaultValue: 1.2,
-    },
+
     {
         key: 'drift',
         type: 'number',
@@ -263,6 +227,7 @@ export default function activate(folium) {
         order: 63,
         mount: (container, ctx) => mountZichao(container, ctx, folium),
         settings,
-        hostLayers: { background: false, subtitles: false },
+        // 背景始终用宿主（Folia）自己的封面背景，模组只画歌词层。
+        hostLayers: { background: true, subtitles: false },
     });
 }
