@@ -2,7 +2,7 @@
   "folium": 1,
   "id": "zichao",
   "name": "字潮 Word Tide",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "author": "furry-maimai-fork",
   "description": "Muci 的「字潮」歌词样式：直接用它的排版与导演脚本、悠游颐宋字体和 16 种逐词构图，配上热浪、色散、LUT、颗粒与虚焦；背景交给 Folia 自己的封面，模组保持透明。",
   "client": "client.mjs",

@@ -2,19 +2,42 @@
 // Copyright (C) 2026 furry-maimai-fork
 // mods/zichao/assets.mjs
 // 字潮自带字体（Muci 的 youyou-yisong.ttf）：开发时直接取同目录的 woff2，
-// 发布版从 fontdata.mjs 内嵌的 base64 解出来，注册成 FontFace。
+// 发布版从 fontdata.mjs 内嵌的 base85 解出来，注册成 FontFace。
 
 let fontPromise = null;
 let installedFamily = null;
 
-const BASE64 = /^[A-Za-z0-9+/=\s]+$/;
+const buildTable = (alphabet) => {
+    const table = new Int16Array(128).fill(-1);
+    for (let i = 0; i < alphabet.length; i += 1) {
+        const code = alphabet.charCodeAt(i);
+        if (code < 128) table[code] = i;
+    }
+    return table;
+};
 
-const decodeBase64 = (value) => {
-    const clean = value.replace(/\s+/g, '');
-    const binary = atob(clean);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-    return bytes;
+/** base85：每 5 个字符 4 个字节，末尾不足 5 个字符时按标准补齐（n 字节 → n+1 字符）。 */
+const decodeBase85 = (text, alphabet) => {
+    const table = buildTable(alphabet);
+    const out = new Uint8Array(Math.ceil((text.length / 5) * 4));
+    let offset = 0;
+    for (let i = 0; i < text.length; i += 5) {
+        const end = Math.min(i + 5, text.length);
+        let value = 0;
+        for (let k = i; k < end; k += 1) {
+            const code = text.charCodeAt(k);
+            const digit = code < 128 ? table[code] : -1;
+            value = value * 85 + (digit >= 0 ? digit : 84);
+        }
+        for (let k = end; k < i + 5; k += 1) value = value * 85 + 84;
+        out[offset] = (value >>> 24) & 0xff;
+        out[offset + 1] = (value >>> 16) & 0xff;
+        out[offset + 2] = (value >>> 8) & 0xff;
+        out[offset + 3] = value & 0xff;
+        offset += 4;
+    }
+    const extra = (5 - (text.length % 5 || 5)) % 5;
+    return out.subarray(0, offset - extra);
 };
 
 const registerBytes = async (bytes, family) => {
@@ -41,9 +64,10 @@ export const loadSkinFont = async () => {
     fontPromise = (async () => {
         try {
             const module = await import('./fontdata.mjs');
-            const data = module?.default ?? module?.FONT_BASE64;
-            if (typeof data === 'string' && data.length > 1000 && BASE64.test(data.slice(0, 64))) {
-                return await registerBytes(decodeBase64(data), 'ZichaoYisong');
+            const data = module?.default ?? module?.FONT_BASE85;
+            const alphabet = module?.FONT_ALPHABET;
+            if (typeof data === 'string' && data.length > 1000 && typeof alphabet === 'string' && alphabet.length === 85) {
+                return await registerBytes(decodeBase85(data, alphabet), 'ZichaoYisong');
             }
         } catch {
             // 没有内嵌字体：走开发路径。
